@@ -1,7 +1,7 @@
 [project]
 name = "cm2604-ml-cw"
 version = "0.1.0"
-description = "Add your description here"
+description = "Binary classification of customer churn on the Kaggle Telco dataset: EDA, preprocessing, class-imbalance handling, tuned KNN / Logistic Regression / Random Forest models, and an AI ethics review. Built with Python, scikit-learn and Jupyter."
 readme = "README.md"
 authors = [
     { name = "Ranuth-Nanvidu", email = "ggranuthnanvidu@gmail.com" }
@@ -14,9 +14,6 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
 ]
-
-[project.scripts]
-cm2604-ml-cw = "cm2604_ml_cw:main"
 
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]
