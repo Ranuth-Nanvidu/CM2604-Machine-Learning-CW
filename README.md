@@ -6,12 +6,13 @@
 ![uv](https://img.shields.io/badge/Managed%20with-uv-6F42C1?style=for-the-badge&logo=uv&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9%2B-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
 ![Jupyter](https://img.shields.io/badge/JupyterLab-F37626?style=for-the-badge&logo=jupyter&logoColor=white)
-![Pandas](https://img.shields.io/badge/Pandas-2.x-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![Pandas](https://img.shields.io/badge/Pandas-3.x-150458?style=for-the-badge&logo=pandas&logoColor=white)
 ![NumPy](https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white)
+![SciPy](https://img.shields.io/badge/SciPy-8CAAE6?style=for-the-badge&logo=scipy&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?style=for-the-badge&logo=plotly&logoColor=white)
 ![seaborn](https://img.shields.io/badge/seaborn-4C72B0?style=for-the-badge&logo=python&logoColor=white)
 
-Predicting whether a telecom customer will leave (churn) using **K-Nearest Neighbours**, **Logistic Regression** and **Random Forest**, with exploratory data analysis, preprocessing, hyperparameter tuning and model comparison.
+Predicting whether a telecom customer will leave (churn) using **K-Nearest Neighbours**, **Logistic Regression** and **Random Forest**, with exploratory data analysis, preprocessing, hyperparameter tuning, model comparison and an ethics and fairness review.
 
 Coursework for **CM2604 Machine Learning** (Part 01, Individual Assignment), BSc (Hons) Artificial Intelligence and Data Science, Informatics Institute of Technology (IIT), in collaboration with Robert Gordon University (RGU), Aberdeen.
 
@@ -22,7 +23,7 @@ Coursework for **CM2604 Machine Learning** (Part 01, Individual Assignment), BSc
 [Telco Customer Churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) (IBM sample data, via Kaggle)
 
 - 7,043 customers, 21 columns: 19 features, a customer ID and the target (`Churn`)
-- **Target:** `Churn` (Yes / No), imbalanced at **26.5% churn** vs 73.5% stayed
+- **Target:** `Churn` (Yes / No), imbalanced at **26.5% churn** (1,869) vs 73.5% stayed (5,174)
 - **Features:** demographics (gender, senior citizen, partner, dependents), account details (tenure, contract, billing, payment method, charges) and subscribed services (phone, internet, security, support, streaming)
 
 ---
@@ -36,9 +37,9 @@ Coursework for **CM2604 Machine Learning** (Part 01, Individual Assignment), BSc
 │   └── processed/              # cleaned data and the train/test split
 ├── figures/                    # plots saved by the notebooks
 ├── notebooks/
-│   ├── 01_eda.ipynb            # exploratory data analysis
-│   ├── 02_preprocessing.ipynb  # cleaning and train/test split
-│   └── 03_modelling.ipynb      # tuning, comparison and evaluation
+│   ├── 01_eda.ipynb            # exploratory data analysis (Task 1)
+│   ├── 02_preprocessing.ipynb  # cleaning and train/test split (Task 2.I)
+│   └── 03_modelling.ipynb      # tuning, comparison, evaluation (Task 2.II) and fairness checks (Task 3)
 ├── src/
 │   └── cm2604_ml_cw/
 │       ├── __init__.py
@@ -66,15 +67,15 @@ uv sync
 uv run jupyter lab
 ```
 
-Download `WA_Fn-UseC_-Telco-Customer-Churn.csv` from Kaggle into `data/raw/`, then run the notebooks **in order**:
+The raw Kaggle CSV is already included in `data/raw/`. Run the notebooks **in order**:
 
 1. `01_eda.ipynb`
 2. `02_preprocessing.ipynb` (creates `data/processed/train.csv` and `test.csv`)
 3. `03_modelling.ipynb`
 
-All random processes use a fixed `random_state`, so results are reproducible.
+All random processes use a fixed `random_state` (`20080227`), so results are reproducible.
 
-**Main libraries:** pandas, NumPy, Matplotlib, seaborn, scikit-learn
+**Main libraries:** pandas, NumPy, SciPy, Matplotlib, seaborn, scikit-learn
 
 ---
 
@@ -82,7 +83,7 @@ All random processes use a fixed `random_state`, so results are reproducible.
 
 ```mermaid
 flowchart LR
-    A["Raw Kaggle CSV<br/>7,043 customers"] --> B["01 EDA<br/>quality checks, plots,<br/>statistical tests"]
+    A["Raw Kaggle CSV<br/>7,043 customers"] --> B["01 EDA<br/>quality checks, plots,<br/>correlation analysis"]
     A --> C["02 Preprocessing<br/>cleaning, target encoding,<br/>stratified 80/20 split"]
     C --> D[("train.csv<br/>5,634 rows")]
     C --> E[("test.csv<br/>1,409 rows")]
@@ -99,17 +100,17 @@ flowchart LR
 
 - Data quality checks: types, missing values, duplicates
 - Class balance, distributions of numerical features, churn rate per category
-- Feature interactions (tenure × contract, contract × internet service)
+- Feature interactions (tenure × contract, contract × internet service, number of add-on services)
 - Correlation analysis
 
 ### 2. Preprocessing (`02_preprocessing.ipynb`)
 
 - `TotalCharges` converted to numeric. Its 11 blank values all belong to customers with `tenure = 0` (never billed), so they are set to 0
 - `customerID` dropped; `SeniorCitizen` mapped from 0/1 to Yes/No; `Churn` encoded as 1/0
-- Duplicate, outlier and redundant-category checks
+- Duplicate, outlier and redundant-category checks (22 duplicate feature rows kept as distinct customers; no outliers by the IQR rule)
 - Stratified 80/20 train/test split (5,634 / 1,409 customers)
 
-### 3. Modelling (`03_modelling.ipynb`)
+### 3. Modelling (`03_modelling.ipynb`, Task 2.II)
 
 - **Encoding and scaling** with `src/cm2604_ml_cw/preprocessing.py`, fitted on the training set only:
   - one-hot encoding for all models (19 features become 40)
@@ -126,13 +127,13 @@ Test-set performance of the tuned models (churn = positive class):
 
 | Model | Best hyperparameters | CV F1 | Test F1 | Test recall | Test precision | Test ROC-AUC | Test PR-AUC |
 |---|---|---|---|---|---|---|---|
-| **Random Forest** | 200 trees, no depth limit, min leaf 20, log2, balanced | **0.632** | **0.652** | 0.802 | 0.548 | **0.858** | **0.669** |
-| Logistic Regression | C = 10, L2, balanced | 0.628 | 0.637 | **0.810** | 0.525 | 0.856 | 0.665 |
-| K-Nearest Neighbours | k = 71, uniform, Manhattan | 0.600 | 0.620 | 0.610 | **0.630** | 0.850 | 0.641 |
+| **Random Forest** | 200 trees, no depth limit, min leaf 10, log2, balanced | **0.636** | **0.646** | 0.791 | 0.545 | **0.858** | **0.669** |
+| Logistic Regression | C = 1, L2, balanced | 0.625 | 0.639 | **0.813** | 0.527 | 0.856 | 0.666 |
+| K-Nearest Neighbours | k = 81, uniform, Manhattan | 0.596 | 0.612 | 0.602 | **0.623** | 0.851 | 0.639 |
 | Baseline (majority class) | – | 0.000 | 0.000 | 0.000 | 0.000 | 0.500 | 0.265 |
 
 ### Exploratory data analysis
- 
+
 <p align="center">
   <img src="figures/01_churn_distribution.png" width="32%" alt="Churn class distribution">
   <img src="figures/04_tenure_interactions.png" width="64%" alt="Churn rate by tenure and contract">
@@ -144,17 +145,23 @@ Test-set performance of the tuned models (churn = positive class):
 
 ![Confusion matrices](figures/M06_confusion_matrices.png)
 
-### Effect of class weighting
-
-![Class weighting comparison](figures/M04_class_weight_comparison.png)
-
 ### Key findings
 
-- **Accuracy is misleading on this data.** Always predicting "no churn" scores 73.5% accuracy but catches no churners, so models were compared on F1, recall and AUC.
-- **Class weighting mattered most.** `class_weight="balanced"` raised recall by about 0.26–0.28 and improved F1 for Logistic Regression and Random Forest. KNN cannot use class weights, so its recall stays lower.
-- **Tuning controlled overfitting.** Random Forest needed a large minimum leaf size, and KNN needed a large k. Logistic Regression barely overfits at any setting.
-- **Random Forest performed best** in both cross-validation and on the test set, catching 300 of 374 churners. Logistic Regression is a close, more interpretable alternative.
-- Churn is driven mainly by **contract type, tenure, charges, internet service type, payment method and the lack of security/support add-ons**.
+- **Accuracy is misleading on this data.** Always predicting "no churn" scores 73.5% accuracy but catches no churners. Among the tuned models, KNN has the highest accuracy (0.798) but catches the fewest churners, so models were compared on F1, recall and AUC.
+- **Class weighting mattered most.** `class_weight="balanced"` raised recall by 0.26 (LR) and 0.27 (RF) and improved F1 by 0.032 and 0.056, while ROC-AUC stayed almost unchanged. KNN cannot use class weights, so its recall stays lower (0.60).
+- **Tuning controlled overfitting.** Random Forest needed a minimum leaf size of 10 (train/CV gap 0.051), and KNN needed a large k (gap 0.013 at k = 81, while `weights="distance"` overfit badly). Logistic Regression barely overfits at any setting (gap 0.004).
+- **The ranking is the same in CV and on the test set: Random Forest > Logistic Regression > KNN**, although RF and LR are within the fold-to-fold variation of each other.
+- **The models make different kinds of errors.** Random Forest catches **296 of 374** churners with 247 false alarms, Logistic Regression catches 304 with 273 false alarms, and KNN catches only 225 with 136 false alarms.
+- **The models generalise well.** Test F1 is 0.010–0.017 *higher* than CV F1 for all three models.
+
+**Recommended model: Random Forest.** It has the best F1 in cross-validation and the best F1, ROC-AUC and PR-AUC on the test set. **Logistic Regression** is a close, simpler and more interpretable alternative when explainability matters more than a small gain in performance.
+
+### Limitations
+
+- The gap between Random Forest and Logistic Regression is small relative to CV variability, so another split could reverse their ranking.
+- This test split appears slightly easier than the CV folds; the CV scores are the more conservative estimate.
+- All models use the default 0.5 decision threshold; a business could move it depending on the cost of its retention actions.
+- The dataset is a single snapshot, so a deployed model would need monitoring and periodic retraining.
 
 ---
 
