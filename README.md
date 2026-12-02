@@ -94,6 +94,7 @@ flowchart LR
     G --> J["Random Forest"]
     H & I & J --> K["Final evaluation<br/>on test set"]
     E --> K
+    K --> L["Ethics & fairness<br/>gender / SeniorCitizen"]
 ```
 
 ### 1. Exploratory data analysis (`01_eda.ipynb`)
@@ -119,6 +120,12 @@ flowchart LR
 - **Hyperparameter tuning:** `GridSearchCV` with stratified 5-fold cross-validation on the training set, optimising **F1 for the churn class**
 - **Final evaluation:** a single run on the held-out test set, compared with a majority-class baseline
 
+### 4. Ethics and fairness (`03_modelling.ipynb`, Task 3)
+
+- Chi-square test and Cramér's V for the link between each sensitive attribute (`gender`, `SeniorCitizen`) and churn
+- Per-group test-set metrics: flagged rate, recall (equal opportunity) and false-positive rate
+- How much the models rely on `gender`, plus a Random Forest refitted without it
+
 ---
 
 ## Results
@@ -139,6 +146,36 @@ Test-set performance of the tuned models (churn = positive class):
   <img src="figures/04_tenure_interactions.png" width="64%" alt="Churn rate by tenure and contract">
 </p>
 
+<p align="center">
+  <img src="figures/02_numeric_distributions.png" width="96%" alt="Distributions of tenure, monthly charges and total charges by churn">
+</p>
+
+<p align="center">
+  <img src="figures/06_contract_internet_heatmap.png" width="60%" alt="Churn rate by contract and internet service">
+</p>
+
+- Month-to-month contracts churn at **42.7%** vs **2.8%** for two-year contracts; month-to-month + fibre optic reaches **54.6%**.
+- New customers churn most: **47%** in the first 12 months vs 7% after 60 months (median tenure 10 vs 38 months).
+- Electronic-check payers (45.3%) and customers without online security (41.8%) or tech support (41.6%) are high-risk.
+
+### Effect of tuning
+
+| Model | Default CV F1 | Tuned CV F1 | Improvement |
+|---|---|---|---|
+| KNN | 0.552 | 0.596 | +0.044 |
+| Logistic Regression | 0.589 | 0.625 | +0.036 |
+| Random Forest | 0.553 | 0.636 | **+0.082** |
+
+<p align="center">
+  <img src="figures/M01_knn_validation_k.png" width="32%" alt="KNN validation curve for k">
+  <img src="figures/M02_lr_validation_C.png" width="32%" alt="Logistic Regression validation curve for C">
+  <img src="figures/M03_rf_validation_depth.png" width="32%" alt="Random Forest validation curve for max_depth">
+</p>
+
+### Effect of class weighting
+
+![Class weighting comparison](figures/M04_class_weight_comparison.png)
+
 ### Model comparison
 
 ![Test-set metric comparison](figures/M05_test_metric_comparison.png)
@@ -155,6 +192,19 @@ Test-set performance of the tuned models (churn = positive class):
 - **The models generalise well.** Test F1 is 0.010–0.017 *higher* than CV F1 for all three models.
 
 **Recommended model: Random Forest.** It has the best F1 in cross-validation and the best F1, ROC-AUC and PR-AUC on the test set. **Logistic Regression** is a close, simpler and more interpretable alternative when explainability matters more than a small gain in performance.
+
+### Ethics and fairness
+
+| Attribute | Churn rate by group | $\chi^2$ p-value | Cramér's V |
+|---|---|---|---|
+| `gender` | Female 26.9%, Male 26.2% | 0.487 | 0.008 |
+| `SeniorCitizen` | No 23.6%, Yes 41.7% | < 0.001 | 0.151 |
+
+![Recall and false-positive rate by group](figures/M07_fairness_by_group.png)
+
+- **Gender is not linked to churn**, and the models treat women and men similarly (small gaps that point the same way for all three models).
+- **Senior citizens churn more, so they are flagged more often** (Random Forest flags 59% of seniors vs 34% of other customers). But **loyal seniors are wrongly flagged almost twice as often**: false-positive rate 0.38 vs 0.22 for Random Forest and 0.44 vs 0.23 for Logistic Regression. This matters if predictions drive anything other than harmless retention offers.
+- **The models barely use `gender`**: LR coefficient −0.06, ranked 24th of 40 Random Forest features. Refitting the Random Forest without it slightly *improves* test F1 (0.646 → 0.654) with the same ROC-AUC (0.858), so a deployed model should drop it. `SeniorCitizen` carries real information (LR coefficient +0.25) and can be kept, provided the group results are monitored.
 
 ### Limitations
 
